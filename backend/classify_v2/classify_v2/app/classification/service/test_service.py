@@ -30,6 +30,7 @@ _NEL_RESPONSE = {
                 {
                     "entity_type": "occupation",
                     "similarity_score": 0.92,
+                    "matched_label": "Executive Chef",
                     "entity": {
                         "uuid": "u1",
                         "origin_uuid": "u1",
@@ -86,6 +87,22 @@ class TestClassifyService:
         assert occupation.surface_form == "Head Chef"
         assert len(occupation.matches) == 1
         assert occupation.matches[0].entity.preferred_label == "Head Chef"
+
+    @respx.mock
+    async def test_matched_label_is_passed_through(self):
+        # GIVEN NEL reports which label each match was found by
+        respx.post(f"{_NER_URL}/v1/ner").mock(return_value=httpx.Response(200, json=_NER_RESPONSE))
+        respx.post(f"{_NEL_URL}/v2/nel").mock(return_value=httpx.Response(200, json=_NEL_RESPONSE))
+        svc = ClassifyService(ner_api_url=_NER_URL, nel_v2_api_url=_NEL_URL)
+
+        # WHEN classify is called
+        result = await svc.classify("Head Chef Python")
+
+        # THEN the label is kept, and is absent where NEL did not send one
+        occupation = next(e for e in result.entities if e.entity_type == "occupation")
+        skill = next(e for e in result.entities if e.entity_type == "skill")
+        assert occupation.matches[0].matched_label == "Executive Chef"
+        assert skill.matches[0].matched_label is None
 
     @respx.mock
     async def test_metadata_propagated_from_nel_response(self):
