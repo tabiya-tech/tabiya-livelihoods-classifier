@@ -36,6 +36,7 @@ Environments follow the pattern `<env>.classifier.tabiya.tech`. The `dev` enviro
 - **[Model's Architecture](#models-architecture)**
 - **[Languages](#languages)**
 - **[Datasets](#datasets)**
+- **[Contributing](#contributing)**
 - **[License](#license)**
 - **[Bibliography](#bibliography)**
 
@@ -267,11 +268,17 @@ cluster.
 > (`metadata.model_is_language_specific: false`). Closing it is a `NER_MODEL_ES` change,
 > not a code change.
 
+## Contributing
+
+Contributions are welcome! Please read our [Contributing Guide](./CONTRIBUTING.md) for local setup, testing, and Conventional Commits guidelines, and review our [Code of Conduct](./CODE_OF_CONDUCT.md).
+
+If you discover a security vulnerability, please report it privately as described in our [Security Policy](./SECURITY.md) rather than opening a public issue.
+
 ## License
 
 The code and model weights are licensed under the MIT License. See the [LICENSE](./LICENSE) file for details.
 
-The [datasets](#Datasets) are licensed under the Creative Commons Attribution 4.0 International (CC BY 4.0). See the [DATA_LICENSE](./DATA_LICENSE) file for details.
+The [datasets](#datasets) are licensed under the Creative Commons Attribution 4.0 International (CC BY 4.0). See the [DATA_LICENSE](./DATA_LICENSE) file for details.
 
 ## Datasets
 
