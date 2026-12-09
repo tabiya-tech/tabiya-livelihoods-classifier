@@ -1,0 +1,17 @@
+# Configuration of gitleaks (https://github.com/gitleaks/gitleaks), the secret scanner run by the pre-commit hook in
+# .githooks/pre-commit. It extends the default rules, and only silences known false positives.
+# Requires gitleaks >= 8.25.0, the version that introduced [[allowlists]].
+
+title = "tabiya-livelihoods-classifier"
+
+[extend]
+useDefault = true
+
+# Placeholders in documentation and examples, e.g. "x-api-key: YOUR_API_KEY" or <PATH_TO_SERVICE_ACCOUNT_KEY>.
+[[allowlists]]
+description = "Documentation placeholders"
+regexTarget = "secret"
+regexes = [
+  '''^YOUR_[A-Z_]+$''',
+  '''^<[A-Z_]+>$''',
+]
