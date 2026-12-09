@@ -2,9 +2,17 @@
 
 NER can optionally run on GPU (L4). NEL and Classify use CPU.
 All services are internal-only except via the API Gateway.
+
+The services that connect to MongoDB Atlas (NEL v2, Classify) send all outbound traffic
+through a Cloud NAT, so Atlas sees one static IP (see static_egress.py).
 """
 
+from typing import Optional
+
+import pulumi
 import pulumi_gcp as gcp
+
+from static_egress import StaticEgress
 
 
 def _env_vars_when_set(values: dict[str, str]) -> list[gcp.cloudrunv2.ServiceTemplateContainerEnvArgs]:
@@ -43,7 +51,12 @@ def create_cloud_run_services(
     ner_model_es: str = "",
     taxonomy_model_id_es: str = "",
     nel_v2_model_id_es: str = "",
+    egress: Optional[StaticEgress] = None,
 ):
+    # Only the services that reach MongoDB Atlas are attached to the NAT.
+    egress_vpc_access = egress.vpc_access if egress else None
+    egress_opts = pulumi.ResourceOptions(depends_on=egress.dependencies) if egress else None
+
     ner_sa = service_accounts["ner_sa"]
     nel_sa = service_accounts["nel_sa"]
     classify_sa = service_accounts["classify_sa"]
@@ -189,6 +202,7 @@ def create_cloud_run_services(
         ingress="INGRESS_TRAFFIC_ALL",
         template=gcp.cloudrunv2.ServiceTemplateArgs(
             service_account=nel_v2_sa.email,
+            vpc_access=egress_vpc_access,
             scaling=gcp.cloudrunv2.ServiceTemplateScalingArgs(
                 min_instance_count=0,
                 max_instance_count=5,
@@ -272,6 +286,7 @@ def create_cloud_run_services(
                 )
             ],
         ),
+        opts=egress_opts,
     )
 
     # ── Classify v2 service ───────────────────────────────────────────────────
@@ -366,6 +381,7 @@ def create_cloud_run_services(
         ingress="INGRESS_TRAFFIC_ALL",  # API Gateway ESPv2 calls Cloud Run directly (not via LB), so all traffic must be allowed; IAM protects access
         template=gcp.cloudrunv2.ServiceTemplateArgs(
             service_account=classify_sa.email,
+            vpc_access=egress_vpc_access,
             scaling=gcp.cloudrunv2.ServiceTemplateScalingArgs(
                 min_instance_count=1,
                 max_instance_count=10,
@@ -444,6 +460,7 @@ def create_cloud_run_services(
                 )
             ],
         ),
+        opts=egress_opts,
     )
 
     # Classify SA needs invoker on every peer so it can fetch /openapi.json
