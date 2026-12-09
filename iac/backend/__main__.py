@@ -43,6 +43,7 @@ import pulumi_gcp as gcp
 
 from registry_and_iam import create_artifact_registry
 from cloud_run import create_cloud_run_services
+from static_egress import create_static_egress
 from api_gateway import create_api, create_api_gateway
 from secrets import create_secrets
 
@@ -99,6 +100,14 @@ secrets = create_secrets(project=project, mongodb_uri=mongodb_uri, hf_token=hf_t
 # needs to restrict generated GCP API keys to this gateway.
 api = create_api(project=project)
 
+# ── Static outbound IP (allow-listed on MongoDB Atlas) ─────────────────────
+egress = create_static_egress(
+    project=project,
+    region=region,
+    env=env,
+    subnet_cidr=config.get("egressSubnetCidr") or "10.0.0.0/26",
+)
+
 # ── Cloud Run Services ─────────────────────────────────────────────────────
 ner, nel, classify, nel_v2, classify_v2 = create_cloud_run_services(
     project=project,
@@ -127,6 +136,7 @@ ner, nel, classify, nel_v2, classify_v2 = create_cloud_run_services(
     ner_model_es=ner_model_es,
     taxonomy_model_id_es=taxonomy_model_id_es,
     nel_v2_model_id_es=nel_v2_model_id_es,
+    egress=egress,
 )
 pulumi.export("nerUrl", ner.uri)
 pulumi.export("nelUrl", nel.uri)
