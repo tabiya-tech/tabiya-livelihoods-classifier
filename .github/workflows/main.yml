@@ -11,6 +11,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  secret-scan:
+    name: Secret Scan
+    uses: ./.github/workflows/secret-scan.yml
+
   backend-ci:
     name: Backend CI
     uses: ./.github/workflows/backend-ci.yml
@@ -28,7 +32,7 @@ jobs:
 
   deploy-dev:
     name: Deploy dev
-    needs: [backend-ci, frontend-ci]
+    needs: [secret-scan, backend-ci, frontend-ci]
     if: contains(github.event.head_commit.message, '[deploy dev]') || github.ref_name == 'dev'
     uses: ./.github/workflows/deploy.yml
     secrets: inherit
@@ -37,7 +41,7 @@ jobs:
 
   deploy-brujula:
     name: Deploy brujula
-    needs: [backend-ci, frontend-ci]
+    needs: [secret-scan, backend-ci, frontend-ci]
     if: contains(github.event.head_commit.message, '[deploy brujula]')
     uses: ./.github/workflows/deploy.yml
     secrets: inherit
@@ -46,7 +50,7 @@ jobs:
 
   # deploy-prod:
   #   name: Deploy prod
-  #   needs: [backend-ci, frontend-ci]
+  #   needs: [secret-scan, backend-ci, frontend-ci]
   #   if: github.ref_name == 'main'
   #   uses: ./.github/workflows/deploy.yml
   #   secrets: inherit

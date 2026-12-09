@@ -1,0 +1,5 @@
+#!/bin/sh
+# Git LFS hook. git config core.hooksPath .githooks replaces the hooks that `git lfs install` put in .git/hooks, so the
+# hooks of Git LFS are kept here, next to the pre-commit hook of the secret scanning.
+command -v git-lfs >/dev/null 2>&1 || { printf >&2 "\n%s\n\n" "This repository is configured for Git LFS but 'git-lfs' was not found on your path."; exit 2; }
+git lfs post-checkout "$@"

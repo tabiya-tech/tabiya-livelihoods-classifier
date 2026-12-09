@@ -1,0 +1,4 @@
+# Findings of gitleaks that were reviewed and accepted, one fingerprint per line (commit:file:rule:line).
+
+# A made-up plaintext key in the test of the API key resolver.
+6a1406f175c3180c7cce8e4b3bb23e78d157f731:backend/nel_v2/nel/app/user_config/routes/test_api_key_resolver.py:generic-api-key:34

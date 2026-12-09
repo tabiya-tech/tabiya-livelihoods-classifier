@@ -68,6 +68,26 @@ If you already cloned the repository without Git LFS, run:
 git lfs pull
 ```
 
+### Secret Scanning
+
+A pre-commit hook scans the staged changes with **[gitleaks](https://github.com/gitleaks/gitleaks)** and aborts the
+commit when it finds a secret, e.g. an API key or a cloud credential. Enable it once per clone:
+
+1. Install gitleaks 8.25.0 or later, e.g. `brew install gitleaks`, see [installing](https://github.com/gitleaks/gitleaks#installing).
+2. Point git to the hooks of the repository, at the project's root directory:
+   ```bash
+   git config core.hooksPath .githooks
+   ```
+
+The hooks directory also holds the Git LFS hooks (pre-push, post-checkout, post-commit, post-merge), since
+`core.hooksPath` replaces the hooks that `git lfs install` put in `.git/hooks`.
+
+The rules are configured in [.gitleaks.toml](.gitleaks.toml). A false positive is silenced there, or by adding its
+fingerprint to [.gitleaksignore](.gitleaksignore). Never bypass the hook with `--no-verify` to commit a real secret: a
+secret that was committed must be rotated, even if the commit is removed later.
+
+To scan the whole history of the repository, run `gitleaks git` at the project's root directory.
+
 ### Install the dependencies
 
 The repository is a monorepo of independent Poetry projects ("modules"). Each module has its own `pyproject.toml`,
