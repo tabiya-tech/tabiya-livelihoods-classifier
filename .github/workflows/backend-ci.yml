@@ -7,11 +7,11 @@ on:
         required: true
         type: boolean
         description: "Whether to build and push Docker images"
-      stack:
+      stacks:
         required: false
         type: string
-        default: dev
-        description: "Stack name (used as GitHub environment for secrets)"
+        default: '["dev"]'
+        description: "JSON array of stacks to push images to (each is a GitHub environment for secrets)"
 
 jobs:
   test:
@@ -59,14 +59,17 @@ jobs:
         working-directory: backend/${{ matrix.service }}
 
   build-and-push:
-    name: Build & push ${{ matrix.service }}
+    name: Build & push ${{ matrix.service }} (${{ matrix.stack }})
     runs-on: ubuntu-latest
     needs: test
     if: inputs.upload-artifacts
-    environment: ${{ inputs.stack }}
+    environment: ${{ matrix.stack }}
     strategy:
       matrix:
         service: [ner, nel, classify, nel_v2, classify_v2]
+        # One build per stack: each stack has its own registry, so a commit that
+        # deploys to several stacks needs the images pushed to each of them.
+        stack: ${{ fromJSON(inputs.stacks) }}
     permissions:
       contents: read
       id-token: write
