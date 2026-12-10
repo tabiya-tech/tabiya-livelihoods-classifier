@@ -225,6 +225,64 @@ class TestEmbeddingGenerationService:
 
         assert len(repo.inserted.get("occupation", [])) == 1
 
+    async def test_embeds_every_distinct_label_of_an_occupation(self):
+        # GIVEN an occupation with alt labels, including a repeat and a blank
+        occ = {
+            **_occ("o1"),
+            "preferredLabel": "cocinar",
+            "altLabels": ["chef de cocina", "Chef  de cocina", "cocinero junior", "", "cocinar"],
+        }
+        svc, repo = self._make_svc(occupations=[occ])
+
+        # WHEN generated
+        await svc.generate_for_combination("tax-1", "nel-1")
+
+        # THEN one document per distinct label, preferred label first
+        docs = repo.inserted["occupation"]
+        assert [d.embedded_text for d in docs] == ["cocinar", "chef de cocina", "cocinero junior"]
+        assert [d.is_preferred_label for d in docs] == [True, False, False]
+        # AND every document describes the same occupation
+        assert {d.entity_uuid for d in docs} == {"o1"}
+        assert {d.preferred_label for d in docs} == {"cocinar"}
+        assert docs[1].alt_labels == occ["altLabels"]
+
+    async def test_embeds_every_label_of_a_skill(self):
+        # GIVEN a skill with two alt labels
+        skill = {**_skill("s1"), "altLabels": ["alt one", "alt two"]}
+        svc, repo = self._make_svc(skills=[skill])
+
+        await svc.generate_for_combination("tax-1", "nel-1")
+
+        assert [d.embedded_text for d in repo.inserted["skill"]] == ["Skill s1", "alt one", "alt two"]
+
+    async def test_accepts_alt_labels_as_newline_separated_text(self):
+        # GIVEN alt labels sent as one string
+        occ = {**_occ("o1"), "altLabels": "first alt\nsecond alt"}
+        svc, repo = self._make_svc(occupations=[occ])
+
+        await svc.generate_for_combination("tax-1", "nel-1")
+
+        assert [d.embedded_text for d in repo.inserted["occupation"]] == ["Occupation o1", "first alt", "second alt"]
+        assert repo.inserted["occupation"][0].alt_labels == ["first alt", "second alt"]
+
+    async def test_skips_an_entity_without_a_preferred_label_even_with_alt_labels(self):
+        # GIVEN an occupation with alt labels but no preferred label
+        occs = [_occ("o1"), {**_occ("o2"), "preferredLabel": "", "altLabels": ["alt"]}]
+        svc, repo = self._make_svc(occupations=occs)
+
+        await svc.generate_for_combination("tax-1", "nel-1")
+
+        assert {d.entity_uuid for d in repo.inserted["occupation"]} == {"o1"}
+
+    async def test_embeds_a_qualification_once(self):
+        # GIVEN a qualification with alt labels
+        qual = {**_qual("Bachelor"), "altLabels": ["BSc"]}
+        svc, repo = self._make_svc(qualifications=[qual])
+
+        await svc.generate_for_combination("tax-1", "nel-1")
+
+        assert [d.embedded_text for d in repo.inserted["qualification"]] == ["Bachelor"]
+
     async def test_retry_policy_retries_on_transient_embed_error(self):
         # GIVEN an embedding service that fails twice then succeeds
         call_count = 0

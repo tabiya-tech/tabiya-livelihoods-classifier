@@ -47,6 +47,24 @@ class TestEntityLinkingRepository:
         assert match.entity.preferred_label == "Head Chef"
         assert match.entity.esco_code == "1234"
         assert match.entity.uuid == "uuid-1"
+        assert match.matched_label == "Head Chef"
+
+    async def test_reports_the_alt_label_that_matched(self):
+        # GIVEN a hit on an alt label of the occupation
+        doc = _make_doc(embedded_text="Executive Chef", is_preferred_label=False)
+        mock_cache = AsyncMock()
+        mock_cache.vector_search.return_value = [(doc, 0.88)]
+        repo = EntityLinkingRepository(mock_cache)
+
+        # WHEN find_matches is called
+        results = await repo.find_matches(
+            entity_type="occupation", query_embedding=[0.1] * 384, taxonomy_model_id="tax-1",
+            nel_model_id="nel-1", top_k=5, min_similarity=0.0,
+        )
+
+        # THEN the match names the alt label and still shows the preferred label
+        assert results[0].matched_label == "Executive Chef"
+        assert results[0].entity.preferred_label == "Head Chef"
 
     async def test_passes_correct_args_to_vector_search(self):
         # GIVEN

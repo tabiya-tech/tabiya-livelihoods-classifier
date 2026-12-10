@@ -1,6 +1,7 @@
 """Embedding generation service.
 
-Orchestrates: taxonomy source → batch embed → store in Atlas.
+Orchestrates: taxonomy source → batch embed → store in Atlas. Occupations and
+skills are stored once per label (preferred and alt labels); see _embedded_texts.
 Tracks status in nel_embeddings_cache_status so the linker knows when it's safe
 to run vector search queries.
 """
@@ -187,31 +188,35 @@ class EmbeddingGenerationService(IEmbeddingGenerationService):
         running_total: int,
         t0: float,
     ) -> int:
-        # Filter out items with no embeddable text — they would produce
-        # meaningless zero-vector embeddings and pollute search results.
-        valid = [(raw, _embedded_text(raw, entity_type)) for raw in page]
-        skipped = [(raw, text) for raw, text in valid if not text.strip()]
-        valid = [(raw, text) for raw, text in valid if text.strip()]
+        # Skip items with no preferred label — they would produce meaningless
+        # embeddings and blank results. Every other item yields one entry per label.
+        labelled = [(raw, _embedded_texts(raw, entity_type)) for raw in page]
+        skipped = [raw for raw, texts in labelled if not texts]
 
         if skipped:
             _logger.warning(
                 "[%s] Skipping %d item(s) with empty label: uuids=%s",
                 entity_type,
                 len(skipped),
-                [r.get("UUID", r.get("qualification", "?")) for r, _ in skipped],
+                [r.get("UUID", r.get("qualification", "?")) for r in skipped],
             )
 
-        if not valid:
+        entries = [
+            (raw, text, label_index == 0)
+            for raw, texts in labelled
+            for label_index, text in enumerate(texts)
+        ]
+        if not entries:
             return 0
 
-        raws, texts = zip(*valid)
+        texts = [text for _, text, _ in entries]
 
         embeddings = await self._retry.run(
-            lambda: self._embedding_svc.embed_batch(list(texts))
+            lambda: self._embedding_svc.embed_batch(texts)
         )
         docs = [
-            _build_document(raw, emb, text, entity_type, taxonomy_model_id, nel_model_id)
-            for raw, emb, text in zip(raws, embeddings, texts)
+            _build_document(raw, emb, text, entity_type, taxonomy_model_id, nel_model_id, is_preferred)
+            for (raw, text, is_preferred), emb in zip(entries, embeddings)
         ]
         inserted = await self._retry.run(
             lambda: self._cache_repo.insert_embeddings_batch(entity_type, docs)
@@ -229,11 +234,37 @@ class EmbeddingGenerationService(IEmbeddingGenerationService):
             return self._qual_source.fetch_qualifications()
 
 
-def _embedded_text(raw: dict, entity_type: str) -> str:
-    """The text that gets embedded — preferred label for occ/skill, qualification name for qual."""
+def _alt_labels(raw: dict) -> list[str]:
+    """Alt labels as a list. The taxonomy API sends a list; accept newline-separated text too."""
+    alt_labels = raw.get("altLabels") or []
+    if isinstance(alt_labels, str):
+        alt_labels = alt_labels.split("\n")
+    return [label for label in alt_labels if isinstance(label, str)]
+
+
+def _embedded_texts(raw: dict, entity_type: str) -> list[str]:
+    """The texts that get embedded, preferred label first; empty if there is no preferred label.
+
+    Occupations and skills are embedded under every distinct label, so a query can match
+    any name the taxonomy knows them by ("chef de cocina", not only the preferred
+    "cocinar"). Labels are compared ignoring case and spacing; the first spelling is kept.
+    Qualifications are embedded by name only.
+    """
     if entity_type == "qualification":
-        return raw.get("qualification", "")
-    return raw.get("preferredLabel", "")
+        name = raw.get("qualification", "").strip()
+        return [name] if name else []
+    preferred = raw.get("preferredLabel", "").strip()
+    if not preferred:
+        return []
+    texts: list[str] = []
+    seen: set[str] = set()
+    for label in [preferred, *_alt_labels(raw)]:
+        label = " ".join(label.split())
+        key = label.casefold()
+        if label and key not in seen:
+            seen.add(key)
+            texts.append(label)
+    return texts
 
 
 def _build_document(
@@ -243,6 +274,7 @@ def _build_document(
     entity_type: str,
     taxonomy_model_id: str,
     nel_model_id: str,
+    is_preferred_label: bool = True,
 ) -> EmbeddingDocument:
     if entity_type == "qualification":
         return EmbeddingDocument(
@@ -254,11 +286,12 @@ def _build_document(
             uuid_history=raw.get("UUIDHistory", []),
             preferred_label=raw.get("qualification", ""),
             origin_uri=raw.get("originUri", ""),
-            alt_labels=raw.get("altLabels", []),
+            alt_labels=_alt_labels(raw),
             description=raw.get("description", ""),
             eqf_level=str(raw.get("eqf_level", "")) if raw.get("eqf_level") is not None else None,
             country=raw.get("country"),
             embedded_text=embedded_text,
+            is_preferred_label=is_preferred_label,
             embedding=embedding,
         )
     elif entity_type == "occupation":
@@ -271,10 +304,11 @@ def _build_document(
             uuid_history=raw.get("UUIDHistory", []),
             preferred_label=raw.get("preferredLabel", ""),
             origin_uri=raw.get("originUri", ""),
-            alt_labels=raw.get("altLabels", []),
+            alt_labels=_alt_labels(raw),
             description=raw.get("description", ""),
             esco_code=raw.get("code"),
             embedded_text=embedded_text,
+            is_preferred_label=is_preferred_label,
             embedding=embedding,
         )
     else:  # skill
@@ -287,10 +321,11 @@ def _build_document(
             uuid_history=raw.get("UUIDHistory", []),
             preferred_label=raw.get("preferredLabel", ""),
             origin_uri=raw.get("originUri", ""),
-            alt_labels=raw.get("altLabels", []),
+            alt_labels=_alt_labels(raw),
             description=raw.get("description", ""),
             skill_type=raw.get("skillType"),
             reuse_level=raw.get("reuseLevel"),
             embedded_text=embedded_text,
+            is_preferred_label=is_preferred_label,
             embedding=embedding,
         )

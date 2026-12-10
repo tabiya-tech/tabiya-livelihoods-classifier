@@ -26,16 +26,19 @@ def _doc_to_match(doc: EmbeddingDocument, score: float) -> OccupationMatch | Ski
     if doc.entity_type == "occupation":
         return OccupationMatch(
             similarity_score=score,
+            matched_label=doc.embedded_text,
             entity=OccupationEntity(**base, esco_code=doc.esco_code),
         )
     if doc.entity_type == "skill":
         return SkillMatch(
             similarity_score=score,
+            matched_label=doc.embedded_text,
             entity=SkillEntity(**base, skill_type=doc.skill_type, reuse_level=doc.reuse_level),
         )
     # qualification
     return QualificationMatch(
         similarity_score=score,
+        matched_label=doc.embedded_text,
         entity=QualificationEntity(**base, eqf_level=doc.eqf_level, country=doc.country),
     )
 
