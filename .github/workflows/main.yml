@@ -11,15 +11,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Work out which stacks this push deploys to, so images are built for each one.
+  plan:
+    name: Plan deploys
+    runs-on: ubuntu-latest
+    outputs:
+      stacks: ${{ steps.plan.outputs.stacks }}
+      deploy: ${{ steps.plan.outputs.deploy }}
+    steps:
+      - id: plan
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+          REF: ${{ github.ref_name }}
+        run: |
+          stacks=()
+          # dev: via flag on any branch, or merge to dev
+          if [[ "$MESSAGE" == *"[deploy dev]"* || "$REF" == "dev" ]]; then stacks+=('"dev"'); fi
+          # brujula, the Spanish stack: via flag only
+          if [[ "$MESSAGE" == *"[deploy brujula]"* ]]; then stacks+=('"brujula"'); fi
+          if [ ${#stacks[@]} -eq 0 ]; then
+            # Nothing to deploy. Keep a non-empty list; the build matrix rejects an empty one.
+            echo 'stacks=["dev"]' >> "$GITHUB_OUTPUT"
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "stacks=[$(IFS=,; echo "${stacks[*]}")]" >> "$GITHUB_OUTPUT"
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
   backend-ci:
     name: Backend CI
+    needs: plan
     uses: ./.github/workflows/backend-ci.yml
     secrets: inherit
     with:
-      # Build and push images when deploying: to dev (via flag on any branch, or merge to
-      # dev) or to brujula, the Spanish stack (via flag only). Images go to that stack's registry.
-      upload-artifacts: ${{ contains(github.event.head_commit.message, '[deploy dev]') || contains(github.event.head_commit.message, '[deploy brujula]') || github.ref_name == 'dev' }}
-      stack: ${{ contains(github.event.head_commit.message, '[deploy brujula]') && 'brujula' || 'dev' }}
+      # Build and push images to the registry of every stack this push deploys to.
+      upload-artifacts: ${{ needs.plan.outputs.deploy == 'true' }}
+      stacks: ${{ needs.plan.outputs.stacks }}
 
   frontend-ci:
     name: Frontend CI

@@ -11,16 +11,43 @@ on:
         default: dev
         type: choice
         options: [dev, staging, prod, brujula]
+      rebuild-docker-images:
+        description: "Build and push backend Docker images for this commit before deploying"
+        required: false
+        default: false
+        type: boolean
   workflow_call:
     inputs:
       stack:
         required: true
         type: string
         description: "Stack to deploy"
+      rebuild-docker-images:
+        required: false
+        default: false
+        type: boolean
+        description: "Build and push backend Docker images for this commit before deploying"
 
 jobs:
+  # Deploy expects images tagged with ${{ github.sha }} in the stack's registry.
+  # A manual run on a commit that CI never built images for needs this flag.
+  build-images:
+    name: Build & push images
+    if: inputs.rebuild-docker-images
+    uses: ./.github/workflows/backend-ci.yml
+    secrets: inherit
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      upload-artifacts: true
+      stacks: ${{ format('["{0}"]', inputs.stack) }}
+
   deploy:
     name: Deploy ${{ inputs.stack }}
+    needs: build-images
+    # Run when the build succeeded or was skipped (flag off), not when it failed.
+    if: ${{ !cancelled() && (needs.build-images.result == 'success' || needs.build-images.result == 'skipped') }}
     runs-on: ubuntu-latest
     environment: ${{ inputs.stack }}
     permissions:
