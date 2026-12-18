@@ -3,8 +3,8 @@
 NER can optionally run on GPU (L4). NEL and Classify use CPU.
 All services are internal-only except via the API Gateway.
 
-The services that connect to MongoDB Atlas (NEL v2, Classify) send all outbound traffic
-through a Cloud NAT, so Atlas sees one static IP (see static_egress.py).
+NEL v2, Classify and Classify v2 send all outbound traffic through a Cloud NAT, so
+external services (such as MongoDB Atlas) see one static IP (see static_egress.py).
 """
 
 from typing import Optional
@@ -53,7 +53,7 @@ def create_cloud_run_services(
     nel_v2_model_id_es: str = "",
     egress: Optional[StaticEgress] = None,
 ):
-    # Only the services that reach MongoDB Atlas are attached to the NAT.
+    # Only NEL v2, Classify and Classify v2 are attached to the NAT.
     egress_vpc_access = egress.vpc_access if egress else None
     egress_opts = pulumi.ResourceOptions(depends_on=egress.dependencies) if egress else None
 
@@ -298,6 +298,7 @@ def create_cloud_run_services(
         ingress="INGRESS_TRAFFIC_ALL",
         template=gcp.cloudrunv2.ServiceTemplateArgs(
             service_account=classify_v2_sa.email,
+            vpc_access=egress_vpc_access,
             scaling=gcp.cloudrunv2.ServiceTemplateScalingArgs(
                 min_instance_count=1,
                 max_instance_count=10,
@@ -342,6 +343,7 @@ def create_cloud_run_services(
                 )
             ],
         ),
+        opts=egress_opts,
     )
 
     # Allow Classify v2 SA to invoke NER (v1) and NEL v2 internally

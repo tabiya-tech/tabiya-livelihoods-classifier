@@ -1,8 +1,8 @@
-"""Static outbound IP for the Cloud Run services that reach MongoDB Atlas.
+"""Static outbound IP for the classifier Cloud Run services (allow-listed on MongoDB Atlas).
 
-A Cloud NAT gateway with one reserved external IP. The services that connect to MongoDB
-(nel-v2-service, classify-service) attach to the subnet created here with Direct VPC
-egress set to ALL_TRAFFIC, so their outbound traffic always leaves from that address.
+A Cloud NAT gateway with one reserved external IP. nel-v2-service, classify-service and
+classify-v2-service attach to the subnet created here with Direct VPC egress set to
+ALL_TRAFFIC, so their outbound traffic always leaves from that address.
 Allow-list it on MongoDB Atlas.
 
 Every stack gets its own network and IP, named after the stack, in case stacks share a
