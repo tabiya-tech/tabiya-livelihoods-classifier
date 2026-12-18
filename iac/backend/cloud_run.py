@@ -186,7 +186,9 @@ def create_cloud_run_services(
                         ),
                         initial_delay_seconds=30,
                         period_seconds=10,
-                        failure_threshold=12,  # 2 min total: model loads from image cache
+                        # ~5.5 min total. Loading the baked-in models usually takes about a minute, but on
+                        # a freshly pushed image the first imports of torch can take over 2 min.
+                        failure_threshold=30,
                     ),
                 )
             ],

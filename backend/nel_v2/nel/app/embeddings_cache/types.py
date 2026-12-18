@@ -1,7 +1,7 @@
 from enum import Enum
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class CacheStatus(str, Enum):
@@ -21,7 +21,12 @@ class EmbeddingCacheStatus(BaseModel):
 
 
 class EmbeddingDocument(BaseModel):
-    """A single embedded taxonomy entity stored in MongoDB."""
+    """One embedded label of a taxonomy entity, stored in MongoDB.
+
+    Occupations and skills get one document per distinct label (the preferred label
+    and each alt label), all carrying the same entity fields; ``embedded_text`` says
+    which label the vector was made from. Qualifications get one document each.
+    """
     # Identity
     taxonomy_model_id: str
     nel_model_id: str
@@ -42,4 +47,6 @@ class EmbeddingDocument(BaseModel):
     country: Optional[str] = None
     # Embedding
     embedded_text: str
-    embedding: list[float]
+    is_preferred_label: bool = True
+    # Search results leave the vector out (it is large and unused once matched).
+    embedding: list[float] = Field(default_factory=list)

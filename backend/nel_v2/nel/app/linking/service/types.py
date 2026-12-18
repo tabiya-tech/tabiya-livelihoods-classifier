@@ -43,18 +43,24 @@ class QualificationEntity(_BaseEntity):
 class OccupationMatch(BaseModel):
     entity_type: EntityType = EntityType.occupation
     similarity_score: float
+    # The taxonomy label the query matched: the preferred label or one of the alt labels.
+    matched_label: Optional[str] = None
     entity: OccupationEntity
 
 
 class SkillMatch(BaseModel):
     entity_type: EntityType = EntityType.skill
     similarity_score: float
+    # The taxonomy label the query matched: the preferred label or one of the alt labels.
+    matched_label: Optional[str] = None
     entity: SkillEntity
 
 
 class QualificationMatch(BaseModel):
     entity_type: EntityType = EntityType.qualification
     similarity_score: float
+    # The taxonomy label the query matched: the preferred label or one of the alt labels.
+    matched_label: Optional[str] = None
     entity: QualificationEntity
 
 

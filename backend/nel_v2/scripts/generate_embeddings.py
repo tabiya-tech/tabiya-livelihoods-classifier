@@ -22,10 +22,17 @@ STEPS (per entity type)
   [2] Load embedding model
   [3] Delete existing embeddings     (only when --force is set)
   [4] Stream items from source API / MongoDB
-  [5] Embed each page
+  [5] Embed each page (occupations and skills: every distinct label, so one
+      entry per preferred label and alt label; qualifications: the name)
   [6] Insert embedding documents into Atlas
   [7] Mark cache status as "ready"
   [8] Create/update Atlas vector search indexes (skipped with --no-indexes)
+
+CACHES MADE BEFORE ALT LABELS WERE EMBEDDED
+-------------------------------------------
+  Caches generated before alt labels were embedded hold the preferred label only.
+  They keep working, but only match on preferred labels until regenerated with
+  --force (see the examples below).
 
 REQUIRED ENV VARS
 -----------------

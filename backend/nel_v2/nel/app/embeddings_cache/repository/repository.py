@@ -18,6 +18,19 @@ from nel.app.server_dependencies.database_collections import Collections
 
 _logger = logging.getLogger(__name__)
 
+# Occupations and skills are stored once per label, so one entity can fill several of
+# the nearest hits. Search fetches a fixed number of label hits, keeps each entity's
+# best-scoring label and then cuts to top_k. Both numbers are fixed rather than derived
+# from top_k, so the top results do not change with top_k (top_k is at most 50; entities
+# average about 10 labels, and a query rarely hits more than a few labels of one entity).
+_LABEL_HITS = 200
+_NUM_CANDIDATES = 1000
+
+# One document per label: unique on the label within an entity. Replaces the earlier
+# one-document-per-entity index, which ensure_indexes drops.
+_LABEL_INDEX_NAME = "taxonomy_model_id_1_nel_model_id_1_entity_uuid_1_embedded_text_1"
+_ENTITY_INDEX_NAME = "taxonomy_model_id_1_nel_model_id_1_entity_uuid_1"
+
 _ENTITY_TYPE_TO_COLLECTION = {
     "occupation": Collections.OCCUPATION_EMBEDDINGS,
     "skill": Collections.SKILL_EMBEDDINGS,
@@ -130,10 +143,12 @@ class EmbeddingsCacheRepository(IEmbeddingsCacheRepository):
             # Anything else is worth a warning.
             for err in errors:
                 if err.get("code") == 11000:
+                    key = err.get("keyValue", {})
                     _logger.debug(
-                        "Skipped duplicate %s uuid=%s",
+                        "Skipped duplicate %s uuid=%s label=%r",
                         entity_type,
-                        err.get("keyValue", {}).get("entity_uuid", "?"),
+                        key.get("entity_uuid", "?"),
+                        key.get("embedded_text", "?"),
                     )
                 else:
                     _logger.warning(
@@ -158,8 +173,8 @@ class EmbeddingsCacheRepository(IEmbeddingsCacheRepository):
                     "index": index_name,
                     "path": "embedding",
                     "queryVector": query_embedding,
-                    "numCandidates": 150,
-                    "limit": top_k,
+                    "numCandidates": _NUM_CANDIDATES,
+                    "limit": _LABEL_HITS,
                     "filter": {
                         "taxonomy_model_id": {"$eq": taxonomy_model_id},
                         "nel_model_id": {"$eq": nel_model_id},
@@ -167,6 +182,7 @@ class EmbeddingsCacheRepository(IEmbeddingsCacheRepository):
                 }
             },
             {"$addFields": {"_score": {"$meta": "vectorSearchScore"}}},
+            *best_label_per_entity_stages(top_k, min_similarity),
         ]
         results = []
         async for doc in self._embedding_col(entity_type).aggregate(pipeline):
@@ -177,17 +193,44 @@ class EmbeddingsCacheRepository(IEmbeddingsCacheRepository):
         return results
 
     async def ensure_indexes(self) -> None:
-        """Create standard (non-vector) MongoDB indexes. Safe to call repeatedly."""
+        """Create standard (non-vector) MongoDB indexes. Safe to call repeatedly.
+
+        Also drops the earlier one-document-per-entity unique index, which would reject
+        every label of an entity after the first.
+        """
         # Cache status: unique per (taxonomy_model_id, nel_model_id, entity_type)
         await self._status_col().create_index(
             [("taxonomy_model_id", 1), ("nel_model_id", 1), ("entity_type", 1)],
             unique=True,
         )
-        # Embedding collections: unique per entity_uuid within a (model, taxonomy) combo
+        # Embedding collections: unique per label of an entity within a (model, taxonomy) combo
         for entity_type in _ENTITY_TYPE_TO_COLLECTION:
             col = self._embedding_col(entity_type)
             await col.create_index(
-                [("taxonomy_model_id", 1), ("nel_model_id", 1), ("entity_uuid", 1)],
+                [("taxonomy_model_id", 1), ("nel_model_id", 1), ("entity_uuid", 1), ("embedded_text", 1)],
                 unique=True,
+                name=_LABEL_INDEX_NAME,
             )
+            existing = await col.index_information()
+            if _ENTITY_INDEX_NAME in existing:
+                await col.drop_index(_ENTITY_INDEX_NAME)
+                _logger.info("Dropped one-document-per-entity index on %s", col.name)
         _logger.info("Embeddings cache indexes ensured")
+
+
+def best_label_per_entity_stages(top_k: int, min_similarity: float) -> list[dict]:
+    """Pipeline stages after the vector search: one result per entity, best label first.
+
+    Expects documents carrying ``_score``. Drops the vector (large, unused once matched),
+    keeps each entity's highest-scoring label, and returns the top_k entities by score.
+    Ties break on entity_uuid so results are stable.
+    """
+    return [
+        {"$project": {"embedding": 0, "_id": 0}},
+        {"$match": {"_score": {"$gte": min_similarity}}},
+        {"$sort": {"_score": -1, "entity_uuid": 1}},
+        {"$group": {"_id": "$entity_uuid", "best": {"$first": "$$ROOT"}}},
+        {"$replaceRoot": {"newRoot": "$best"}},
+        {"$sort": {"_score": -1, "entity_uuid": 1}},
+        {"$limit": top_k},
+    ]
