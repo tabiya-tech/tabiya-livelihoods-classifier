@@ -1,0 +1,54 @@
+name: Bug report
+description: Report something that isn't working as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please share as much detail as you can so we can reproduce and fix it.
+
+        **Found a security vulnerability?** Please don't report it here. Follow our [security policy](https://github.com/tabiya-tech/tabiya-livelihoods-classifier/blob/main/SECURITY.md) instead.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of Tabiya Livelihoods Classifier does this affect?
+      options:
+        - NER service (backend/ner)
+        - NEL / NEL v2 service (backend/nel, backend/nel_v2)
+        - Classify / Classify v2 service (backend/classify, backend/classify_v2)
+        - Shared / Language support (backend/shared)
+        - App dashboard (app/)
+        - Docs site (docs/)
+        - Training / Evaluation (training/, evaluation/)
+        - Infrastructure (iac/)
+        - Docker / Local setup
+        - Documentation
+        - Not sure / Other
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we reproduce this issue?
+      placeholder: |
+        1. Call endpoint / run command '...'
+        2. With payload / input '...'
+        3. See error
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Add any relevant logs, tracebacks, API responses, Python/Node versions, OS, or deployment details (Docker vs. local vs. Cloud Run).

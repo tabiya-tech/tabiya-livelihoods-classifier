@@ -1,0 +1,105 @@
+# Dependabot version updates for Tabiya Livelihoods Classifier.
+# Weekly runs, minor and patch updates grouped into one PR per ecosystem,
+# and a 7-day cooldown on new releases. Security updates are not delayed by
+# the cooldown and are not grouped, so each one gets its own PR and Jira ticket.
+# https://docs.github.com/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+
+version: 2
+updates:
+  # Frontends (yarn, handled by the npm ecosystem)
+  - package-ecosystem: "npm"
+    directories:
+      - "/app"
+      - "/docs"
+    schedule:
+      interval: "weekly"
+      day: "sunday"
+      time: "18:00"
+      timezone: "UTC"
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    open-pull-requests-limit: 5
+    labels: ["dependencies"]
+    commit-message:
+      prefix: "build"
+      include: "scope"
+
+  # Backend, training, evaluation (Poetry) and infrastructure (requirements.txt)
+  - package-ecosystem: "pip"
+    directories:
+      - "/backend/shared"
+      - "/backend/ner"
+      - "/backend/nel"
+      - "/backend/nel_v2"
+      - "/backend/classify"
+      - "/backend/classify_v2"
+      - "/training"
+      - "/evaluation"
+      - "/iac/auth"
+      - "/iac/aws-ns"
+      - "/iac/backend"
+      - "/iac/common"
+      - "/iac/dns"
+      - "/iac/enable-services"
+      - "/iac/frontend"
+      - "/iac/scripts"
+    schedule:
+      interval: "weekly"
+      day: "sunday"
+      time: "18:00"
+      timezone: "UTC"
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    open-pull-requests-limit: 5
+    labels: ["dependencies"]
+    commit-message:
+      prefix: "build"
+      include: "scope"
+
+  # Base images for backend services
+  - package-ecosystem: "docker"
+    directories:
+      - "/backend/ner"
+      - "/backend/nel"
+      - "/backend/nel_v2"
+      - "/backend/classify"
+      - "/backend/classify_v2"
+    schedule:
+      interval: "weekly"
+      day: "sunday"
+      time: "18:00"
+      timezone: "UTC"
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    open-pull-requests-limit: 5
+    labels: ["dependencies"]
+    commit-message:
+      prefix: "build"
+      include: "scope"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "sunday"
+      time: "18:00"
+      timezone: "UTC"
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    open-pull-requests-limit: 5
+    labels: ["dependencies"]
+    commit-message:
+      prefix: "ci"
+      include: "scope"
